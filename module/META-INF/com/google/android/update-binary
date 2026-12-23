@@ -1,0 +1,11 @@
+#!/sbin/sh
+# Magisk module installer stub (Magisk itself runs customize.sh)
+umask 022
+OUTFD=$2
+ZIPFILE=$3
+mkdir -p /dev/tmp
+rm -rf /dev/tmp/magisk-module-installer
+mkdir -p /dev/tmp/magisk-module-installer
+cd /dev/tmp/magisk-module-installer
+unzip -o "$ZIPFILE" >/dev/null 2>&1
+. ./customize.sh
