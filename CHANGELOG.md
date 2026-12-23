@@ -6,6 +6,7 @@
 - 自愈看门狗改为优先 ping 网口实际的 IPv4 默认网关，只有网口没有默认路由时才用 `CFG_GW`，不再依赖固定网关地址。
 - 安装脚本 `customize.sh` 刷入日志新增网络参数说明：`/sdcard/rtl8156-net.conf`（或模块目录 `net.conf`）路径、`CFG_ADDR` / `CFG_PREFIX` / `CFG_GW` 变量及默认值，改完重启生效。
 - 文档去除原测试网段地址，统一改用 192.168.1.0/24 示例。
+- 修复自愈看门狗缺少 `usb_eth_ifaces()` 函数（v5.0 重写 service.sh 时丢失，导致看门狗取不到 USB 网口、实际从未触发）；现已恢复按 `/sys/class/net/*/device/driver` 判断 USB 网口。
 
 ## v1.0.0 (2026-12-24)
 

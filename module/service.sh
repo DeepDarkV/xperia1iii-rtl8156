@@ -71,6 +71,21 @@ set_rx_copybreak() {
 
 ip4_of() { ip -4 addr show dev "$1" 2>/dev/null | awk '/inet /{split($2,a,"/"); print a[1]; exit}'; }
 
+# usb ethernet netdevs (exclude lo/rmnet/wlan/tun/...)
+usb_eth_ifaces() {
+  for n in /sys/class/net/*; do
+    [ -e "$n/device/driver" ] || continue
+    nm=${n##*/}
+    case "$nm" in
+      lo|ifb*|sit*|ip6*|tun*|dummy*|rmnet*|r_rmnet*|wlan*|p2p*|swlan*|bt-pan*|erspan*|gre*|gretap*|v4-*|ip_vti*|ip6_vti*|ip6tnl*|ip6gre*) continue ;;
+    esac
+    drv=$(readlink -f "$n/device/driver" 2>/dev/null)
+    case "$drv" in
+      */usb*|*/r8152|*/r8152_ext|*/cdc_ncm|*/cdc_ether|*/ax88179_178a) echo "$nm" ;;
+    esac
+  done
+}
+
 gw4_of() {
   g="$(ip route show table all 2>/dev/null | awk -v d="$1" '$1=="default" && match($0, " dev " d "([ ]|$)") {for(i=1;i<=NF;i++) if($i=="via"){print $(i+1); exit}}')"
   [ -n "$g" ] || g="$(ip route show default dev "$1" 2>/dev/null | awk '/default/ {for(i=1;i<=NF;i++) if($i=="via"){print $(i+1); exit}}')"
