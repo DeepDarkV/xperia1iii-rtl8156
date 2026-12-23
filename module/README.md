@@ -5,7 +5,7 @@
 | 文件 | 阶段 | 动作 |
 |---|---|---|
 | `post-fs-data.sh` | post-fs-data（最早，zygote/netd 之前） | 校验内核版本与 ko sha256；`state=disabled` 则 `insmod cdc_ncm.ko`，否则 `insmod r8152_ext.ko` 并记 `pending`。上次开机停在 `pending`（疑似崩溃）→ 改 `disabled` 并用 cdc_ncm。随后尝试把 `rx_copybreak` 置 2048（驱动默认已是 2048）。 |
-| `service.sh` | late_start，等 `boot_completed` | 查 8156 网口：等 IPv4 + 全局 IPv6 + 默认 v6 路由（最多 30 s）；无 IPv4 时静态救援；不达标回退 cdc_ncm 并 `state=disabled`。之后 3 s 轮询处理热插拔 + 自愈看门狗（90 s 后每 10 s ping 网关，连续 150 s 不通→恢复 cdc_ncm→仍不通→重启，同 boot 仅一次、累计 3 次封顶）。 |
+| `service.sh` | late_start，等 `boot_completed` | 查 8156 网口：等 IPv4 + 全局 IPv6 + 默认 v6 路由（最多 30 s）；无 IPv4 时静态救援（默认 192.168.1.88/24 via 192.168.1.1）；不达标回退 cdc_ncm 并 `state=disabled`。之后 3 s 轮询处理热插拔 + 自愈看门狗（90 s 后每 10 s ping 网口实际默认网关，无则 CFG_GW，连续 150 s 不通→恢复 cdc_ncm→仍不通→重启，同 boot 仅一次、累计 3 次封顶）。 |
 | `action.sh` | Magisk「操作」按钮 | 收集诊断到 `/sdcard/Download/xperia1iii-rtl8156-diag-*`。 |
 
 ## 内置驱动
@@ -20,7 +20,7 @@
 - `r8152.state`：`ok` / `disabled` / `pending`（位于模块目录）
   - 强制 cdc_ncm：`echo disabled > /data/adb/modules/xperia1iii-rtl8156/r8152.state` 后重启
   - 恢复尝试 r8152_ext：`rm -f /data/adb/modules/xperia1iii-rtl8156/r8152.state` 后重启
-- 可选 `/sdcard/rtl8156-net.conf`（或模块目录 `net.conf`）：`CFG_ADDR` / `CFG_PREFIX` / `CFG_GW`，默认 `192.168.100.88/24`、网关 `192.168.100.1`
+- 网络参数（仅 DHCP 失败/无默认网关时使用）：`/sdcard/rtl8156-net.conf` 或模块目录 `net.conf` 可覆盖 `CFG_ADDR` / `CFG_PREFIX` / `CFG_GW`，内置默认 `192.168.1.88/24`、网关 `192.168.1.1`（`192.168.1.0/24` 网段）。装时刷入日志会提示该路径和变量
 - 日志：`/data/adb/modules/xperia1iii-rtl8156/load.log`；失败时写 `boot-diag.txt` 并复制到 `/sdcard/Download/rtl8156-boot-diag.txt`
 - 运行参数：`/sys/class/net/<if>/rtl_adv/rx_copybreak`（默认 2048）、`sg_en`（默认 enable）、`tx_copybreak`
 

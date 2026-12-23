@@ -15,10 +15,13 @@ KERNEL_RELEASE="5.4.147-qgki-g2be9dc6c5e45"
 SDDIR="/sdcard/Download"
 CONF_SD="/sdcard/rtl8156-net.conf"
 CONF_MOD="$MODDIR/net.conf"
-CFG_ADDR="192.168.100.88"
+CFG_ADDR="192.168.1.88"
 CFG_PREFIX="24"
-CFG_GW="192.168.100.1"
-# optional overrides: /sdcard/rtl8156-net.conf or $MODDIR/net.conf (CFG_ADDR / CFG_PREFIX / CFG_GW)
+CFG_GW="192.168.1.1"
+# Optional overrides: /sdcard/rtl8156-net.conf or $MODDIR/net.conf with shell variables
+#   CFG_ADDR (static fallback IPv4), CFG_PREFIX (netmask bits), CFG_GW (fallback gateway)
+# These defaults are only used when DHCP fails (static rescue) or when the interface has no
+# default route yet (watchdog target). Adjust them to your own LAN if needed.
 [ -f "$CONF_MOD" ] && . "$CONF_MOD"
 [ -f "$CONF_SD" ] && . "$CONF_SD"
 
@@ -311,7 +314,10 @@ WATCH_RFILE="$MODDIR/watchdog.reboots"
 
 watch_ok() {
   for i in $(usb_eth_ifaces); do
-    ping -c 1 -W 1 -I "$i" "$WATCH_GW" >/dev/null 2>&1 && return 0
+    # ping the interface's real IPv4 default gateway when it has one; fall back to CFG_GW
+    g="$(gw4_of "$i")"
+    [ -n "$g" ] || g="$WATCH_GW"
+    ping -c 1 -W 1 -I "$i" "$g" >/dev/null 2>&1 && return 0
   done
   return 1
 }
@@ -354,7 +360,7 @@ watchdog_loop() {
       t=0
     fi
     if [ "$t" -ge "$WATCH_TIMEOUT" ]; then
-      log "watchdog: gateway $WATCH_GW unreachable for ${t}s"
+      log "watchdog: gateway $WATCH_GW (or interface default gw) unreachable for ${t}s"
       watch_restore_ncm
       okw=0; k=0
       while [ $k -lt 6 ]; do

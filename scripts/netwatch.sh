@@ -1,12 +1,12 @@
 #!/system/bin/sh
 # netwatch.sh — 手动调试时的兜底看门狗（配合 setsid 脱离 adb 会话）
 #   用法: setsid sh /data/local/tmp/netwatch.sh [timeout_sec=60]
-#   每 5 秒在所有 USB 以太网口上 ping 网关 192.168.100.1；有载波但连续 timeout_sec 秒
+#   每 5 秒在所有 USB 以太网口上 ping 网关 192.168.1.1；有载波但连续 timeout_sec 秒
 #   全都不通则：1) 恢复 cdc_ncm（rmmod r8152_ext -> 配置 2 -> insmod cdc_ncm）
 #             2) 恢复后仍 60 秒 ping 不通 -> reboot
 MOD=/data/adb/modules/xperia1iii-rtl8156
 LOG=/data/local/tmp/netwatch.log
-GW=192.168.100.1
+GW=192.168.1.1
 MAX=${1:-60}
 
 log() { echo "[$(date '+%m-%d %H:%M:%S')] $*" >> $LOG; }

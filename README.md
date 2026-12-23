@@ -10,7 +10,7 @@
 - **post-fs-data 早期加载**：驱动在 zygote / netd / system_server 之前 `insmod`，网口从开机起就由 Android 的 EthernetManager / netd 原生托管（DHCPv4 + IPv6 SLAAC），不需要脚本改 sysctl 或 ip。
 - **修复 Android 15 DHCP**：NetworkStack 15 的 DHCP socket 过滤器改用 `SKF_NET_OFF` 负偏移，只能在线性 skb 上取头部；`r8152_ext` 以默认 `rx_copybreak=2048` 构建，让 DHCP 这类小包走线性路径，Android 开机即自动获得 IPv4。详见 [docs/R8152-RXCOPYBREAK-FIX.md](docs/R8152-RXCOPYBREAK-FIX.md)。
 - **多重兜底**：拿不到 IPv4+IPv6 时自动回退 `cdc_ncm`；DHCP 完全失败时还有静态 IPv4 救援；断电/热插拔由后台守护处理。
-- **自愈看门狗**：开机 90 秒后每 10 秒 ping 网关，有载波但连续 150 秒不通 → 自动恢复 `cdc_ncm`，仍不通 → 重启（同一次启动只重启一次、累计 3 次封顶）。
+- **自愈看门狗**：开机 90 秒后每 10 秒 ping 网口实际的 IPv4 默认网关（没有默认路由时用 `CFG_GW`），有载波但连续 150 秒不通 → 自动恢复 `cdc_ncm`，仍不通 → 重启（同一次启动只重启一次、累计 3 次封顶）。
 - **诊断 Action**：Magisk 模块卡片「操作」按钮一键收集驱动/网口/路由/DHCP/计数器/dmesg 到 `/sdcard/Download/`。
 
 ## 适用环境
@@ -26,14 +26,14 @@
 
 ## 安装
 
-1. 从 [Releases](../../releases) 下载 `xperia1iii-rtl8156-v1.0.0.zip`。
+1. 从 [Releases](../../releases) 下载 `xperia1iii-rtl8156-v1.0.1.zip`。
 2. Magisk App（或 KernelSU）里「从本地安装」选择该 zip，重启手机（无需插 8156；不插 8156 时驱动只注册、不绑定任何设备）。
 3. 插上 RTL8156（或热插拔），Android 会自动跑 DHCP 与 IPv6，可在「设置 → 网络」或 `dumpsys ethernet` 看到 `eth0`。
 
 也可命令行安装：
 
 ```sh
-magisk --install-module xperia1iii-rtl8156-v1.0.0.zip
+magisk --install-module xperia1iii-rtl8156-v1.0.1.zip
 ```
 
 ## 使用与配置
@@ -44,13 +44,18 @@ magisk --install-module xperia1iii-rtl8156-v1.0.0.zip
   - `pending`：本次开机正在验证；若上次开机停在 `pending` 未确认，下次启动自动改为 `disabled`
   - 强制只用 cdc_ncm：`echo disabled > /data/adb/modules/xperia1iii-rtl8156/r8152.state` 后重启
   - 重新尝试 r8152_ext：`rm -f /data/adb/modules/xperia1iii-rtl8156/r8152.state` 后重启
-- 可选网络配置 `/sdcard/rtl8156-net.conf`（或模块目录下 `net.conf`），shell 变量格式：
+- **网络参数**（仅在 DHCP 失败或网口还没有默认网关时使用；开机时 Android DHCP 成功则完全不参与）：
+  内置默认 `CFG_ADDR=192.168.1.88`、`CFG_PREFIX=24`、`CFG_GW=192.168.1.1`，对应 `192.168.1.0/24` 网段。
+  若你的局域网不是这个网段（或想改静态救援地址），新建 `/sdcard/rtl8156-net.conf`（或模块目录下 `net.conf`），
+  写入 shell 变量即可，改完重启生效、无需重装模块：
 
   ```sh
-  CFG_ADDR=192.168.100.88   # DHCP 完全失败时用的静态 IPv4（默认在常见 DHCP 池之外）
-  CFG_PREFIX=24
-  CFG_GW=192.168.100.1      # 静态默认网关，也是看门狗 ping 的网关
+  CFG_ADDR=192.168.1.88   # DHCP 完全失败时用的静态 IPv4（默认在常见 DHCP 池之外）
+  CFG_PREFIX=24           # 子网前缀长度
+  CFG_GW=192.168.1.1      # 静态救援默认网关；看门狗优先 ping 网口实际的默认网关，没有时才用它
   ```
+
+  安装时 `customize.sh` 也会在刷入日志里打印以上路径和变量说明。
 
 - 日志：`/data/adb/modules/xperia1iii-rtl8156/load.log`
 - 诊断：Magisk 模块「操作」按钮，或 `su -c 'sh /data/adb/modules/xperia1iii-rtl8156/action.sh'`，结果写到 `/sdcard/Download/xperia1iii-rtl8156-diag-*`；失败时另有 `/sdcard/Download/rtl8156-boot-diag.txt`。

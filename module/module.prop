@@ -1,6 +1,6 @@
 id=xperia1iii-rtl8156
 name=Xperia 1 III RTL8156 (r8152_ext + cdc_ncm fallback)
-version=v1.0 (r8152_ext vendor driver + cdc_ncm fallback, 5.4.147-qgki-g2be9dc6c5e45)
-versionCode=16
+version=v1.0.1 (r8152_ext vendor driver + cdc_ncm fallback, 5.4.147-qgki-g2be9dc6c5e45)
+versionCode=17
 author=Eta
 description=Xperia 1 III (XQ-BC72, kernel 5.4.147-qgki-g2be9dc6c5e45) RTL8156 2.5GbE support. Loads Realtek r8152_ext early in post-fs-data so Android manages DHCP+IPv6; built-in rx_copybreak=2048 fixes Android 15 DHCP on frag skbs; static IPv4 rescue; cdc_ncm fallback; self-rescue watchdog. ACTION = diagnostics.
